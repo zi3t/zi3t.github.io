@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog by William Nguyen</title>
+<meta name="description" content="Notes on robotics software, testing, and building things from first principles.">
+<link rel="canonical" href="https://zi3t.github.io/blog/">
+<meta property="og:title" content="Blog by William Nguyen">
+<meta property="og:description" content="Notes on robotics software, testing, and building things from first principles.">
+<meta property="og:url" content="https://zi3t.github.io/blog/">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a href="/">[H] Home</a>
+    <a href="/work/">[W] Work</a>
+    <a href="/projects/">[P] Projects</a>
+    <a href="/blog/" aria-current="page">[B] Blog</a>
+  </nav>
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">[E] Email</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <span class="x tl">+</span><span class="x tr">+</span><span class="x bl">+</span><span class="x br">+</span>
+  <h1 class="display">Blog<sup>(2)</sup></h1>
+</section>
+
+<div class="body">
+  <aside class="meta filters" aria-label="Filter by topic">
+    <p class="label">Filters</p>
+    <ul>
+        <li><button type="button" data-topic="C" aria-pressed="false">C (1)</button></li>
+        <li><button type="button" data-topic="Robotics" aria-pressed="false">Robotics (2)</button></li>
+        <li><button type="button" data-topic="Rust" aria-pressed="false">Rust (1)</button></li>
+        <li><button type="button" data-topic="Systems" aria-pressed="false">Systems (1)</button></li>
+        <li><button type="button" data-topic="Testing" aria-pressed="false">Testing (2)</button></li>
+    </ul>
+  </aside>
+  <section class="article wide" aria-label="Posts">
+    <div class="list-head label-row"><span class="mono">Date</span><span class="mono">Name</span></div>
+    <ol class="posts">
+      <li data-topics="Robotics|Rust|Systems|Testing"><a href="/blog/six-lessons-for-real-time-robot-control/" data-row>
+        <span class="date">2026.12.16</span>
+        <span class="name">Six lessons for real-time robot control</span>
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="summary">What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.</span>
+      </a></li>
+      <li data-topics="Robotics|C|Testing"><a href="/blog/porting-arm-kinematics-to-c/" data-row>
+        <span class="date">2026.12.12</span>
+        <span class="name">Porting robot-arm kinematics to C without changing a digit</span>
+        <span class="plus" aria-hidden="true">+</span>
+        <span class="summary">How the Arm demo&#x27;s kinematics moved from JavaScript to C11 and still match a recorded fixture to 1e-12, down to copying how V8 computes Math.hypot.</span>
+      </a></li>
+    </ol>
+  </section>
+</div>
+</main>
+<footer class="foot">
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">Email</a>
+    <a href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+    <a href="https://github.com/zi3t">GitHub</a>
+    <a href="/blog/feed.xml">RSS</a>
+  </nav>
+  <button type="button" data-keys-open>[?] Keys</button>
+</footer>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through posts</span><kbd>J K</kbd></div>
+  <div class="row"><span>Open the post</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← →</kbd></div>
+  <div class="row"><span>Turn a figure</span><kbd>Drag</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+</body>
+</html>

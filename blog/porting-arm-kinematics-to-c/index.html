@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Porting robot-arm kinematics to C without changing a digit · William Nguyen</title>
+<meta name="description" content="How the Arm demo&#x27;s kinematics moved from JavaScript to C11 and still match a recorded fixture to 1e-12, down to copying how V8 computes Math.hypot.">
+<link rel="canonical" href="https://zi3t.github.io/blog/porting-arm-kinematics-to-c/">
+<meta property="og:title" content="Porting robot-arm kinematics to C without changing a digit · William Nguyen">
+<meta property="og:description" content="How the Arm demo&#x27;s kinematics moved from JavaScript to C11 and still match a recorded fixture to 1e-12, down to copying how V8 computes Math.hypot.">
+<meta property="og:url" content="https://zi3t.github.io/blog/porting-arm-kinematics-to-c/">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a href="/">[H] Home</a>
+    <a href="/work/">[W] Work</a>
+    <a href="/projects/">[P] Projects</a>
+    <a href="/blog/" aria-current="page">[B] Blog</a>
+  </nav>
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">[E] Email</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <span class="x tl">+</span><span class="x tr">+</span><span class="x bl">+</span><span class="x br">+</span>
+  <h1 class="display">Porting robot-arm kinematics to C without changing a digit</h1>
+</section>
+
+<div class="body">
+  <aside class="meta" data-meta>
+    <p class="mini">Porting robot-arm kinematics to C without changing a digit</p>
+    <p class="label">Metadata</p>
+    <dl>
+      <div class="row"><dt>Date:</dt><dd>2026.12.12</dd></div>
+      <div class="row"><dt>Author:</dt><dd><span class="chip">William Nguyen</span></dd></div>
+      <div class="row"><dt>Reading time:</dt><dd>2 min read</dd></div>
+      <div class="row"><dt>Topics:</dt><dd><span class="chip">Robotics</span><span class="chip">C</span><span class="chip">Testing</span></dd></div>
+      <div class="row stack"><dt>Source:</dt><dd class="pills"><a class="pill" href="/blog/porting-arm-kinematics-to-c/index.md">View as Markdown</a><button class="pill" type="button" data-copy-md="/blog/porting-arm-kinematics-to-c/index.md">Copy Markdown</button></dd></div>
+      <div class="row stack"><dt>Share:</dt><dd class="pills"><a class="pill" href="https://www.linkedin.com/sharing/share-offsite/?url=https://zi3t.github.io/blog/porting-arm-kinematics-to-c/">LinkedIn</a><a class="pill" href="mailto:?subject=Porting robot-arm kinematics to C without changing a digit&amp;body=https://zi3t.github.io/blog/porting-arm-kinematics-to-c/">Email</a></dd></div>
+    </dl>
+  </aside>
+  <article class="article">
+    <p class="label">Article</p>
+    <div class="prose">
+<p><a href="/arm/">Arm</a> is a six-axis robot arm you drive from the
+keyboard in the browser. The viewer is C11 and raylib compiled to
+WebAssembly. The kinematics started life in Rust, moved to JavaScript,
+and finally to C. Each port had one rule: the numbers must not
+change.</p>
+<h2 id="a-fixture-is-the-specification">A fixture is the
+specification</h2>
+<p>Before porting anything, I recorded what the existing code does.
+<code>kinematics.fixture.json</code> holds forward-kinematics rows
+(joint angles in, link frames and the tool point out) and jogging runs
+(a start pose, a twist, and checkpoints of where the joints should be
+after each step).</p>
+<p>A small Node script, <code>gen-fixture.mjs</code>, turns that JSON
+into a C header. JavaScript number strings round-trip exactly, so C
+reads the same doubles the JavaScript saw.</p>
+<p>The C tests then hold the port to tight tolerances:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>close_to<span class="op">(</span>out<span class="op">.</span>links<span class="op">,</span> FK<span class="op">[</span>r<span class="op">].</span>links<span class="op">,</span> <span class="dv">42</span><span class="op">,</span> <span class="fl">1e-12</span><span class="op">,</span> <span class="st">&quot;links&quot;</span><span class="op">);</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>close_to<span class="op">(</span>out<span class="op">.</span>tcp<span class="op">,</span> FK<span class="op">[</span>r<span class="op">].</span>tcp<span class="op">,</span> <span class="dv">3</span><span class="op">,</span> <span class="fl">1e-12</span><span class="op">,</span> <span class="st">&quot;tcp&quot;</span><span class="op">);</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>close_to<span class="op">(&amp;</span>out<span class="op">.</span>trust<span class="op">,</span> <span class="op">&amp;</span>FK<span class="op">[</span>r<span class="op">].</span>trust<span class="op">[</span>mode<span class="op">],</span> <span class="dv">1</span><span class="op">,</span> <span class="fl">1e-9</span><span class="op">,</span> <span class="st">&quot;trust&quot;</span><span class="op">);</span></span></code></pre></div>
+<p>The JavaScript reference runs against the same fixture with
+<code>node --test</code>, so both implementations answer to one source
+of truth.</p>
+<h2 id="matching-round-off-not-just-maths">Matching round-off, not just
+maths</h2>
+<p>At 1e-12, being mathematically right is not enough; the rounding has
+to match too. <code>Math.hypot</code> is the clearest case. V8 does not
+compute it as <code>sqrt(x*x + y*y + z*z)</code>: it scales by the
+largest component and uses a Kahan-compensated sum. So the C port does
+the same:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Math.hypot as V8 computes it (scaled, Kahan-compensated sum), so lengths</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// round the same way as the JS this was ported from.</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">double</span> js_hypot<span class="op">(</span><span class="dt">const</span> <span class="dt">double</span> <span class="op">*</span>v<span class="op">,</span> <span class="dt">int</span> n<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">double</span> max <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> n<span class="op">;</span> i <span class="op">+=</span> <span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>isinf<span class="op">(</span>v<span class="op">[</span>i<span class="op">]))</span> <span class="cf">return</span> INFINITY<span class="op">;</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>isnan<span class="op">(</span>v<span class="op">[</span>i<span class="op">]))</span> <span class="cf">return</span> NAN<span class="op">;</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(</span>fabs<span class="op">(</span>v<span class="op">[</span>i<span class="op">])</span> <span class="op">&gt;</span> max<span class="op">)</span> max <span class="op">=</span> fabs<span class="op">(</span>v<span class="op">[</span>i<span class="op">]);</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(</span>max <span class="op">==</span> <span class="dv">0</span><span class="op">)</span> <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">double</span> sum <span class="op">=</span> <span class="dv">0</span><span class="op">,</span> compensation <span class="op">=</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  <span class="cf">for</span> <span class="op">(</span><span class="dt">int</span> i <span class="op">=</span> <span class="dv">0</span><span class="op">;</span> i <span class="op">&lt;</span> n<span class="op">;</span> i <span class="op">+=</span> <span class="dv">1</span><span class="op">)</span> <span class="op">{</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="dt">double</span> r <span class="op">=</span> v<span class="op">[</span>i<span class="op">]</span> <span class="op">/</span> max<span class="op">,</span> summand <span class="op">=</span> r <span class="op">*</span> r <span class="op">-</span> compensation<span class="op">,</span> preliminary <span class="op">=</span> sum <span class="op">+</span> summand<span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    compensation <span class="op">=</span> <span class="op">(</span>preliminary <span class="op">-</span> sum<span class="op">)</span> <span class="op">-</span> summand<span class="op">;</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    sum <span class="op">=</span> preliminary<span class="op">;</span></span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>  <span class="op">}</span></span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> sqrt<span class="op">(</span>sum<span class="op">)</span> <span class="op">*</span> max<span class="op">;</span></span>
+<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Loop order matters for the same reason. The header says it plainly:
+loops follow the JavaScript, and the Rust before it, so results match to
+round-off.</p>
+<h2 id="staying-calm-near-a-singularity">Staying calm near a
+singularity</h2>
+<p>Jogging asks the arm to move its tool along a direction. Near a
+singularity the Jacobian loses rank and a naive inverse sends the joints
+flying. The solver uses damped least squares: it finds the smallest
+singular value among the free directions and raises the damping as that
+value falls between two thresholds, with a smoothstep so there is no
+sudden jump.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="dt">static</span> <span class="dt">double</span> smoothstep<span class="op">(</span><span class="dt">double</span> sigma<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> <span class="op">(!</span>isfinite<span class="op">(</span>sigma<span class="op">))</span> <span class="cf">return</span> <span class="dv">0</span><span class="op">;</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">double</span> x <span class="op">=</span> fmin<span class="op">(</span><span class="dv">1</span><span class="op">,</span> fmax<span class="op">(</span><span class="dv">0</span><span class="op">,</span> <span class="op">(</span>sigma <span class="op">-</span> STOP_SIGMA<span class="op">)</span> <span class="op">/</span> <span class="op">(</span>WARN_SIGMA <span class="op">-</span> STOP_SIGMA<span class="op">)));</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="cf">return</span> x <span class="op">*</span> x <span class="op">*</span> <span class="op">(</span><span class="dv">3</span> <span class="op">-</span> <span class="dv">2</span> <span class="op">*</span> x<span class="op">);</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Every jog step also keeps joints inside their limits and caps joint
+speed, and the tests check both: no joint may move faster than its share
+of the speed limit in one step.</p>
+<h2 id="what-the-tests-check">What the tests check</h2>
+<ul>
+<li>Forward kinematics for every recorded pose, in both position-only
+and full-orientation modes.</li>
+<li>The analytic Jacobian checked against central finite differences of
+the forward kinematics, column by column.</li>
+<li>Joint-limit and speed-cap behaviour on recorded jogging runs, not
+just single poses.</li>
+</ul>
+<p>The general point: when you port numerical code, write down what “the
+same” means before you start, as data, and make the new code prove
+it.</p>
+
+    </div>
+    <nav class="pager" aria-label="More posts"><a href="/blog/six-lessons-for-real-time-robot-control/" data-next><span>Newer</span><span>Six lessons for real-time robot control</span></a><a href="/blog/"><span>Index</span><span>All posts</span></a></nav>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">Email</a>
+    <a href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+    <a href="https://github.com/zi3t">GitHub</a>
+    <a href="/blog/feed.xml">RSS</a>
+  </nav>
+  <button type="button" data-keys-open>[?] Keys</button>
+</footer>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through posts</span><kbd>J K</kbd></div>
+  <div class="row"><span>Open the post</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← →</kbd></div>
+  <div class="row"><span>Turn a figure</span><kbd>Drag</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+</body>
+</html>

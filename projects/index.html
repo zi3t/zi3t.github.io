@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects by William Nguyen</title>
+<meta name="description" content="Side projects by William Nguyen: a 3D book catalogue and a robot-arm viewer in the browser, a page-cleaning proxy, and a neural network in C.">
+<link rel="canonical" href="https://zi3t.github.io/projects/">
+<meta property="og:title" content="Projects by William Nguyen">
+<meta property="og:description" content="Side projects by William Nguyen: a 3D book catalogue and a robot-arm viewer in the browser, a page-cleaning proxy, and a neural network in C.">
+<meta property="og:url" content="https://zi3t.github.io/projects/">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+<script src="/assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a href="/">[H] Home</a>
+    <a href="/work/">[W] Work</a>
+    <a href="/projects/" aria-current="page">[P] Projects</a>
+    <a href="/blog/">[B] Blog</a>
+  </nav>
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">[E] Email</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero hero-home">
+  <span class="x tl">+</span><span class="x m1">+</span><span class="x m2">+</span><span class="x tr">+</span>
+  <span class="x bl">+</span><span class="x m3">+</span><span class="x m4">+</span><span class="x br">+</span>
+  <h1 class="mega">Projects<sup class="count">(4)</sup></h1>
+  <p class="lede">Things I build to understand how they work. Two run in your browser, written in C and compiled to WebAssembly; the others are smaller tools.</p>
+</section>
+
+<section class="section duo">
+  <article class="col" id="press">
+    <p class="label">Browser demo &middot; 2026.12.11</p>
+    <div class="feature">
+      <div class="fig"><div class="fig-head"><i aria-hidden="true"></i><span>[ Fig. 1 ]</span><button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure">II</button></div><canvas data-fig="books" tabindex="0" role="img" aria-label="A 3D stack of books whose top book opens. Drag or use the arrow keys to turn it."></canvas></div>
+      <div>
+        <h3><a href="/press/" data-row>Press</a></h3>
+        <p>A 3D book catalogue you browse with the keyboard, inspired by Stripe Press. The scene is C11 and raylib compiled to WebAssembly; routing, scrolling and hit targets are TypeScript.</p>
+        <div class="tags"><span class="chip">C11</span><span class="chip">raylib</span><span class="chip">WebAssembly</span><span class="chip">TypeScript</span></div>
+        <div class="actions"><a class="pill" href="/press/">Open Press</a><a class="pill" href="https://github.com/zi3t/press">Source</a></div>
+      </div>
+    </div>
+  </article>
+  <article class="col" id="arm">
+    <p class="label">Browser demo &middot; 2026.11.10</p>
+    <div class="feature">
+      <div class="fig"><div class="fig-head"><i aria-hidden="true"></i><span>[ Fig. 2 ]</span><button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure">II</button></div><canvas data-fig="arm" tabindex="0" role="img" aria-label="A 3D robot arm that reaches for your pointer. Drag or use the arrow keys to turn it."></canvas></div>
+      <div>
+        <h3><a href="/arm/" data-row>Arm</a></h3>
+        <p>A six-axis robot arm you drive from the keyboard. The kinematics are written in C and checked against a JavaScript reference using the same test fixtures; the viewer is raylib compiled to WebAssembly.</p>
+        <div class="tags"><span class="chip">C11</span><span class="chip">Kinematics</span><span class="chip">WebAssembly</span></div>
+        <div class="actions"><a class="pill" href="/arm/">Open Arm</a><a class="pill" href="https://github.com/zi3t/arm">Source</a><a class="pill" href="/blog/porting-arm-kinematics-to-c/">Read the post</a></div>
+      </div>
+    </div>
+  </article>
+</section>
+<section class="section duo">
+  <article class="col" id="zappa">
+    <p class="label">Tool &middot; 2026.10.08</p>
+    <div class="feature">
+      <div class="fig"><div class="fig-head"><i aria-hidden="true"></i><span>[ Fig. 3 ]</span><button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure">II</button></div><canvas data-fig="page" tabindex="0" role="img" aria-label="A 3D page whose clutter peels away under a scanner. Drag or use the arrow keys to turn it."></canvas></div>
+      <div>
+        <h3>zappa</h3>
+        <p>A mitmproxy add-on that sends HTML and CSS through Claude to strip ads, pop-ups and clutter before the browser draws the page.</p>
+        <div class="tags"><span class="chip">Python</span><span class="chip">mitmproxy</span><span class="chip">LLM</span></div>
+        <div class="actions"><span class="chip">Code not public yet</span></div>
+      </div>
+    </div>
+  </article>
+  <article class="col" id="hustler">
+    <p class="label">Learning project &middot; 2026.09.21</p>
+    <div class="feature">
+      <div class="fig"><div class="fig-head"><i aria-hidden="true"></i><span>[ Fig. 4 ]</span><button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure">II</button></div><canvas data-fig="net" tabindex="0" role="img" aria-label="A 3D neural network passing signals; click to fire one. Drag or use the arrow keys to turn it."></canvas></div>
+      <div>
+        <h3>hustler</h3>
+        <p>The learning core of a neural network written from scratch in C11, to understand training without a framework.</p>
+        <div class="tags"><span class="chip">C11</span><span class="chip">Machine learning</span></div>
+        <div class="actions"><span class="chip">Code not public yet</span></div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<nav class="more" aria-label="Sections">
+  <a href="/">Home</a>
+  <a href="/work/">Work history</a>
+  <a href="/blog/">Blog</a>
+</nav>
+</main>
+<footer class="foot">
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">Email</a>
+    <a href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+    <a href="https://github.com/zi3t">GitHub</a>
+    <a href="/blog/feed.xml">RSS</a>
+  </nav>
+  <button type="button" data-keys-open>[?] Keys</button>
+</footer>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through posts</span><kbd>J K</kbd></div>
+  <div class="row"><span>Open the post</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← →</kbd></div>
+  <div class="row"><span>Turn a figure</span><kbd>Drag</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+</body>
+</html>

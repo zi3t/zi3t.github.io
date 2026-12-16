@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six lessons for real-time robot control · William Nguyen</title>
+<meta name="description" content="What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.">
+<link rel="canonical" href="https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">
+<meta property="og:title" content="Six lessons for real-time robot control · William Nguyen">
+<meta property="og:description" content="What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.">
+<meta property="og:url" content="https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a href="/">[H] Home</a>
+    <a href="/work/">[W] Work</a>
+    <a href="/projects/">[P] Projects</a>
+    <a href="/blog/" aria-current="page">[B] Blog</a>
+  </nav>
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">[E] Email</a>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <span class="x tl">+</span><span class="x tr">+</span><span class="x bl">+</span><span class="x br">+</span>
+  <h1 class="display">Six lessons for real-time robot control</h1>
+</section>
+
+<div class="body">
+  <aside class="meta" data-meta>
+    <p class="mini">Six lessons for real-time robot control</p>
+    <p class="label">Metadata</p>
+    <dl>
+      <div class="row"><dt>Date:</dt><dd>2026.12.16</dd></div>
+      <div class="row"><dt>Author:</dt><dd><span class="chip">William Nguyen</span></dd></div>
+      <div class="row"><dt>Reading time:</dt><dd>6 min read</dd></div>
+      <div class="row"><dt>Topics:</dt><dd><span class="chip">Robotics</span><span class="chip">Rust</span><span class="chip">Systems</span><span class="chip">Testing</span></dd></div>
+      <div class="row stack"><dt>Source:</dt><dd class="pills"><a class="pill" href="/blog/six-lessons-for-real-time-robot-control/index.md">View as Markdown</a><button class="pill" type="button" data-copy-md="/blog/six-lessons-for-real-time-robot-control/index.md">Copy Markdown</button></dd></div>
+      <div class="row stack"><dt>Share:</dt><dd class="pills"><a class="pill" href="https://www.linkedin.com/sharing/share-offsite/?url=https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">LinkedIn</a><a class="pill" href="mailto:?subject=Six lessons for real-time robot control&amp;body=https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">Email</a></dd></div>
+    </dl>
+  </aside>
+  <article class="article">
+    <p class="label">Article</p>
+    <div class="prose">
+<p>When you build a teleoperated control loop for a multi-axis robot
+arm, the hard part is rarely getting the arm to move on the first day.
+The hard part is everything that happens around month six: subtle drift
+near singularities, a mode flag that means four different things at four
+different layers, a queue that delivers a stale setpoint right after a
+stop, or a safety monitor that only logs when something goes wrong.</p>
+<p>Stepping back to design a clean set of reusable Rust libraries for
+future robotics projects, six engineering lessons stood out. Every one
+of them maps directly to a concrete pattern you can enforce from line
+one.</p>
+<h2 id="1-a-1-khz-control-loop-is-not-a-distributed-microservice">1. A 1
+kHz control loop is not a distributed microservice</h2>
+<p>It is tempting to structure an internal robot controller like a web
+pipeline: a socket thread pushes into a broker queue, which feeds a
+frame decoder, which feeds a decoder thread, which feeds a state
+estimator, which feeds the control loop. Each stage runs on its own
+periodic timer with a bounded FIFO queue in between.</p>
+<p>In distributed web services, brokers and FIFO queues buy durability
+and throughput. Inside a single-host 1 kHz robot controller, they buy
+you phase-alignment latency, extra mutex hops, and stale backlogs.</p>
+<p>For continuous sensor measurements and operator setpoints,
+<strong>latest-value semantics beat FIFO queues</strong>:</p>
+<ul>
+<li>Use a conflating mailbox (or lock-free triple buffer) for joint
+state and teleop commands so the control loop always reads the freshest
+sample instead of draining history.</li>
+<li>Keep blocking I/O completely off the hot path: no
+<code>println!</code>, no per-message log flushes, and no
+<code>thread::sleep()</code> pacing on the same thread that drains
+incoming replies.</li>
+<li>Write external state snapshots atomically (write to a sibling temp
+file, then <code>rename</code>) so visualizers never observe
+half-truncated files.</li>
+</ul>
+<h2 id="2-make-illegal-states-and-units-unrepresentable">2. Make illegal
+states and units unrepresentable</h2>
+<p>Control loops grow organically. First there is <code>armed</code>,
+then <code>homing</code>, then <code>pivot_mode</code>, then
+<code>fault_latched</code>, then <code>shutting_down</code>. Before
+long, the tick function is an implicit priority cascade over ten
+orthogonal booleans, and changing one branch silently breaks
+another.</p>
+<p>The same thing happens on the wire and in config files: millimetre
+link lengths sneak into a metre kinematic chain, or an enum byte means
+one thing as a command opcode and another as a mode payload.</p>
+<p>In Rust, push both problems into the type system:</p>
+<div class="sourceCode" id="cb1"><pre
+class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">pub</span> <span class="kw">enum</span> ControllerMode<span class="op">&lt;</span><span class="kw">const</span> N<span class="op">:</span> <span class="dt">usize</span><span class="op">&gt;</span> <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    Disarmed<span class="op">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    Homing <span class="op">{</span> target<span class="op">:</span> [Radians<span class="op">;</span> N] <span class="op">},</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    CartesianTeleop<span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    PivotTeleop <span class="op">{</span> pivot_base<span class="op">:</span> Vector3<span class="op">&lt;</span><span class="dt">f64</span><span class="op">&gt;</span> <span class="op">},</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    FaultHold <span class="op">{</span> fault<span class="op">:</span> FaultKind <span class="op">},</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    Shutdown<span class="op">,</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Each state owns only the data that is valid while that state is
+active. You cannot accidentally run pivot kinematics without a captured
+pivot point, and a monotonic fault latch guarantees a lower-severity
+warning can never overwrite a critical fault.</p>
+<h2 id="3-fail-closed-at-the-human-and-network-boundaries">3. Fail
+closed at the human and network boundaries</h2>
+<p>Teleoperation has two unforgiving boundaries: the human controller
+and the network link.</p>
+<p>On the human side, toggle-to-arm inputs and unhandled window focus
+events are traps. If an operator loses window focus while holding a
+stick, regaining focus must never resume motion automatically. A safe
+teleop state machine enforces four rules unconditionally:</p>
+<ol type="1">
+<li><strong>Hold-to-run deadman:</strong> emit motion only while the
+deadman is actively held and the UI has focus.</li>
+<li><strong>Focus-loss &amp; STOP latch:</strong> drop immediately into
+<code>LatchedStop</code>.</li>
+<li><strong>Neutral-axis reset:</strong> refuse to leave
+<code>LatchedStop</code> until every stick/key returns inside deadzone
+and the deadman is released.</li>
+<li><strong>Mode-switch zeroing:</strong> switching reference frames
+(<code>Base</code> ↔︎ <code>EndEffector</code>) zeroes output for that
+tick so a held input is never reinterpreted mid-move.</li>
+</ol>
+<p>On the network side, default to loopback (<code>127.0.0.1</code>),
+never wildcard <code>0.0.0.0</code>, validate explicit
+little-endian/big-endian fields with a CRC and a monotonic sequence
+guard, and separate non-blocking <code>WouldBlock</code>
+(<code>EAGAIN</code>) backpressure from genuine <code>LinkError</code>
+failures. Finally, make ACK trackers closed-loop: a timed-out command
+should surface <code>Retry(key)</code> or <code>TimedOut(key)</code> to
+the state machine, not just increment a counter printed at shutdown.</p>
+<h2 id="4-do-not-cut-corners-in-control-math">4. Do not cut corners in
+control math</h2>
+<p>Four numerical shortcuts show up repeatedly in prototype controllers
+and only bite under real motion:</p>
+<ul>
+<li><strong>Damped null-space leakage.</strong> Near a singularity,
+damped least squares (DLS) replaces
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>J</mi><mo>+</mo></msup><annotation encoding="application/x-tex">J^+</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><annotation encoding="application/x-tex">J_\lambda^+</annotation></semantics></math>.
+If you then build a null-space projector as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo>−</mo><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><mi>J</mi></mrow><annotation encoding="application/x-tex">I - J_\lambda^+ J</annotation></semantics></math>
+and feed a secondary task (like joint-limit pushback) into it, damping
+makes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo>−</mo><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><mi>J</mi><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">I - J_\lambda^+ J \neq 0</annotation></semantics></math>
+even on a non-redundant 6-DOF arm—leaking uncommanded motion straight
+into the primary task at zero input. Build the range projector from the
+<strong>undamped</strong> active singular vectors
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mi>r</mi></msub><annotation encoding="application/x-tex">V_r</annotation></semantics></math>
+of a direct SVD of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>
+(which also avoids squaring the condition number in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>J</mi><mi>T</mi></msup><mi>J</mi></mrow><annotation encoding="application/x-tex">J^T J</annotation></semantics></math>).</li>
+<li><strong>Fixed nominal <code>dt</code>.</strong> Integrating targets
+with a hardcoded loop period decouples motion speed from wall time
+whenever the OS stalls. Always integrate with clamped actual elapsed
+monotonic <code>dt</code>.</li>
+<li><strong>Rate-dependent Kalman noise.</strong> Adding a constant
+process noise matrix
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+per packet makes filter tuning change whenever polling cadence changes.
+Scale continuous white-noise acceleration properly with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>t</mi><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>2</mn></msup><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>3</mn></msup><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">\Delta t, \Delta t^2, \Delta t^3, \Delta t^4</annotation></semantics></math>,
+update covariance in <strong>Joseph form</strong> so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math>
+stays symmetric positive-definite, and propagate forward between slower
+sensor packets.</li>
+<li><strong>Soft geometric constraints.</strong> If a task requires a
+tight pivot or keep-out boundary, treat it as a first-class constraint
+(hard priority Jacobian or explicit velocity filter that blocks inward
+penetration while preserving full-speed escape), never a loosely tuned
+proportional chase.</li>
+</ul>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">// Joseph form preserves symmetry and positive-definiteness under rounding:</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">// P = (I - K H) P (I - K H)^T + K R K^T</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="kw">let</span> i_kh <span class="op">=</span> <span class="pp">Matrix2::</span>identity() <span class="op">-</span> gain <span class="op">*</span> obs<span class="op">;</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="kw">self</span><span class="op">.</span>p <span class="op">=</span> i_kh <span class="op">*</span> <span class="kw">self</span><span class="op">.</span>p <span class="op">*</span> i_kh<span class="op">.</span>transpose() <span class="op">+</span> (gain <span class="op">*</span> gain<span class="op">.</span>transpose()) <span class="op">*</span> meas_var<span class="op">;</span></span></code></pre></div>
+<h2 id="5-prove-invariants-and-faultsnever-mask-flakes">5. Prove
+invariants and faults—never mask flakes</h2>
+<p>High unit-test line coverage feels reassuring, but hand-picked
+happy-path cases miss boundary regressions—and wrapping flaky CI tests
+in automatic retries hides real timing races.</p>
+<p>A tighter pyramid pairs four layers with zero retry masking:</p>
+<ol type="1">
+<li><strong>Property-based tests (<code>proptest</code>):</strong>
+assert invariants over hundreds of randomized sequences—any single
+flipped bit in a wire frame is rejected, <code>DeadmanFsm</code> never
+outputs motion while unfocused, forward-kinematics rotations stay
+orthonormal, analytic Jacobians match central finite differences, DLS
+never leaks secondary pushback on 6-DOF, and Kalman covariance stays
+positive-definite across irregular <code>dt</code>.</li>
+<li><strong>Deterministic fault injection:</strong> drive the control
+loop against a mock plant that injects stale timestamps, soft-limit
+breaches, overspeed, I/O errors, and multi-second stalls, verifying that
+every fault latches and invokes <code>safe_stop()</code>.</li>
+<li><strong>Closed-loop simulation tests:</strong> run the full codec →
+deadman → control loop → simulated plant pipeline end to end in CI.</li>
+<li><strong>Strict static gates:</strong> <code>rustfmt</code>,
+<code>clippy::pedantic -D warnings</code>, and
+<code>forbid(unsafe_code)</code> on pure logic crates.</li>
+</ol>
+<h2 id="6-know-where-host-software-ends">6. Know where host software
+ends</h2>
+<p>Even a memory-safe, zero-allocation controller running on a
+general-purpose Linux scheduler has a hard ceiling. Software deadmen
+stop running the instant a host freezes or receives
+<code>SIGKILL</code>, and unbraked actuators drop under gravity when
+power is cut.</p>
+<p>Separating pure control logic into <code>#![no_std]</code> crates
+(<code>wire-codec</code>, <code>safe-teleop</code>,
+<code>joseph-kf</code>, <code>kin-ik</code>) from OS real-time
+scheduling and transport (<code>rt-kernel</code>, <code>rt-io</code>)
+keeps the boundary sharp: the same framing and safety types compile on
+Linux with <code>PREEMPT_RT</code> (<code>SCHED_FIFO</code> +
+<code>mlockall</code>) and on an independent microcontroller watchdog
+backed by hardware Safe Torque Off and mechanical brakes.</p>
+<p>The general rule: split monoliths into small, single-purpose
+libraries with zero unnecessary coupling, encode your safety invariants
+in types and property tests, and let the hardware handle the failures
+software cannot survive.</p>
+
+    </div>
+    <nav class="pager" aria-label="More posts"><a href="/blog/porting-arm-kinematics-to-c/" data-prev><span>Older</span><span>Porting robot-arm kinematics to C without changing a digit</span></a><a href="/blog/"><span>Index</span><span>All posts</span></a></nav>
+  </article>
+</div>
+</main>
+<footer class="foot">
+  <nav aria-label="Elsewhere">
+    <a href="mailto:williamnguyen752@gmail.com">Email</a>
+    <a href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+    <a href="https://github.com/zi3t">GitHub</a>
+    <a href="/blog/feed.xml">RSS</a>
+  </nav>
+  <button type="button" data-keys-open>[?] Keys</button>
+</footer>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through posts</span><kbd>J K</kbd></div>
+  <div class="row"><span>Open the post</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← →</kbd></div>
+  <div class="row"><span>Turn a figure</span><kbd>Drag</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+</body>
+</html>
