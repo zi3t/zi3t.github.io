@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects by William Nguyen</title>
+<meta name="description" content="Side projects by William Nguyen: Press, a 3D book catalogue in C/WebAssembly and Three.js.">
+<link rel="canonical" href="https://zi3t.github.io/projects/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="William Nguyen">
+<meta property="og:title" content="Projects by William Nguyen">
+<meta property="og:description" content="Side projects by William Nguyen: Press, a 3D book catalogue in C/WebAssembly and Three.js.">
+<meta property="og:url" content="https://zi3t.github.io/projects/">
+<meta property="og:image" content="https://zi3t.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Projects by William Nguyen">
+<meta name="twitter:description" content="Side projects by William Nguyen: Press, a 3D book catalogue in C/WebAssembly and Three.js.">
+<meta name="twitter:image" content="https://zi3t.github.io/assets/og.png">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+<script src="/assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a class="brand-mark" href="/" aria-label="William Nguyen home"><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M1.5 2h8L2 9h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></a>
+    <a href="/"><span class="hk">[H]</span> Home</a>
+    <a href="/work/"><span class="hk">[W]</span> Work</a>
+    <a href="/projects/" aria-current="page"><span class="hk">[P]</span> Projects</a>
+    <a href="/blog/"><span class="hk">[B]</span> Blog</a>
+  </nav>
+  <nav aria-label="Actions">
+    <button type="button" class="hide-sm" data-hue-toggle aria-pressed="false" title="Step accent colour (Shift-click to lock/unlock)"><span class="hue-dot" aria-hidden="true"></span><span class="hk">[C]</span> Hue</button>
+    <a href="mailto:williamnguyen752@gmail.com"><span class="hk">[E]</span> Email</a>
+    <button type="button" class="hide-sm" data-keys-open><span class="hk">[?]</span> Keys</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero hero-home">
+  <svg class="x tl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x m1" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x m2" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x tr" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg>
+  <svg class="x bl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x m3" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x m4" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x br" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg>
+  <div class="hero-top">
+    <h1 class="mega">Projects<sup class="count">(1)</sup></h1>
+    <a class="hero-badge" href="/work/" aria-label="William Nguyen, Brisbane software engineer">
+    <canvas data-fig="globe" aria-hidden="true"></canvas>
+    <span>ENG</span>
+  </a>
+  </div>
+  <p class="lede">Things I build to understand how they work, starting with interactive 3D browser demos in C/WebAssembly and Three.js.</p>
+</section>
+
+<section class="section duo single">
+  <article class="col" id="press">
+    <p class="label">Browser demo &middot; 2026.12.17</p>
+    <div class="feature">
+      <div class="fig">
+        <div class="fig-head">
+          <button type="button" class="fig-btn" data-fig-reset aria-label="Reset view" title="Reset view (0)">↺</button>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <span class="fig-title">[ Fig. 1 ]</span>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure" title="Pause / Play (Space)">II</button>
+        </div>
+        <div class="fig-screen">
+          <span class="fig-speed" aria-hidden="true">10×</span>
+          <canvas data-fig="books" tabindex="0" role="img" aria-label="Nested counter-rotating isometric cube and octahedron optical illusion; hover to explode or click to flip. Drag or use the arrow keys to turn it."></canvas>
+        </div>
+      </div>
+      <div class="feature-copy">
+        <h3><a href="/press/v2/" data-row>Press</a></h3>
+        <p>A 3D book catalogue you browse with the keyboard, inspired by Stripe Press. v1 runs C11 and raylib compiled to WebAssembly; v2 rebuilds the stage in Three.js with articulated hardcover opening, page turning, and painterly backdrops.</p>
+        <div class="tags"><span class="chip">Three.js</span><span class="chip">C11</span><span class="chip">raylib</span><span class="chip">WebAssembly</span><span class="chip">TypeScript</span></div>
+        <div class="actions"><a class="pill" href="/press/v2/">Open v2 (Three.js)</a><a class="pill" href="/press/">Open v1 (WASM)</a><a class="pill" href="https://github.com/zi3t/press">Source</a></div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<nav class="more" aria-label="Sections">
+  <a href="/"><span class="more-idx">/ 01</span>Home</a>
+  <a href="/work/"><span class="more-idx">/ 02</span>Work history</a>
+  <a href="/blog/"><span class="more-idx">/ 03</span>Blog</a>
+</nav>
+</main>
+<div class="foot-wrap">
+<div class="foot-cross" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg></div>
+<footer class="foot">
+  <div class="foot-col">
+    <p class="label">Pages</p>
+    <div class="foot-links">
+      <a class="chip" href="/">Home</a>
+      <a class="chip" href="/work/">Work</a>
+      <a class="chip" href="/projects/">Projects</a>
+      <a class="chip" href="/blog/">Blog</a>
+      <a class="chip" href="/press/">Press v1</a>
+      <a class="chip" href="/press/v2/">Press v2</a>
+      <a class="chip" href="/assets/William-Nguyen-CV.pdf">CV (PDF)</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Elsewhere</p>
+    <div class="foot-links">
+      <a class="chip" href="mailto:williamnguyen752@gmail.com">Email</a>
+      <a class="chip" href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+      <a class="chip" href="https://github.com/zi3t">GitHub</a>
+      <a class="chip" href="/blog/feed.xml">RSS</a>
+      <a class="chip" href="/sitemap.xml">Sitemap</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Controls</p>
+    <div class="foot-links">
+      <button type="button" class="chip" data-keys-open>[?] Keyboard shortcuts</button>
+      <button type="button" class="chip" data-hue-toggle>[C] Cycle accent</button>
+    </div>
+  </div>
+  <div class="foot-meta">
+    <span>William Nguyen · Brisbane</span>
+    <span>Static HTML · Canvas 3D</span>
+  </div>
+</footer>
+</div>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through rows</span><kbd>J / K</kbd></div>
+  <div class="row"><span>Open selected row</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Expand / collapse preview</span><kbd>Space</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← / →</kbd></div>
+  <div class="row"><span>Turn a 3D figure</span><kbd>Drag / Arrows</kbd></div>
+  <div class="row"><span>Step accent hue</span><kbd>C</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+<dialog class="img-lightbox" id="img-lightbox" aria-label="Expanded figure">
+  <div class="lightbox-bar">
+    <span class="mono" data-lightbox-caption></span>
+    <button type="button" class="fig-btn" data-lightbox-close aria-label="Close expanded image">✕</button>
+  </div>
+  <img data-lightbox-img alt="">
+</dialog>
+</body>
+</html>

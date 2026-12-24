@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Six lessons for real-time robot control · William Nguyen</title>
+<meta name="description" content="What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.">
+<link rel="canonical" href="https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="William Nguyen">
+<meta property="og:title" content="Six lessons for real-time robot control · William Nguyen">
+<meta property="og:description" content="What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.">
+<meta property="og:url" content="https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">
+<meta property="og:image" content="https://zi3t.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Six lessons for real-time robot control · William Nguyen">
+<meta name="twitter:description" content="What quietly breaks in teleoperated control loops—over-queued threads, boolean state machines, leaky damped null-space projectors, and soft I/O—and how to structure small Rust libraries so those bugs cannot hide.">
+<meta name="twitter:image" content="https://zi3t.github.io/assets/og.png">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+<script src="/assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a class="brand-mark" href="/" aria-label="William Nguyen home"><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M1.5 2h8L2 9h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></a>
+    <a href="/"><span class="hk">[H]</span> Home</a>
+    <a href="/work/"><span class="hk">[W]</span> Work</a>
+    <a href="/projects/"><span class="hk">[P]</span> Projects</a>
+    <a href="/blog/" aria-current="page"><span class="hk">[B]</span> Blog</a>
+  </nav>
+  <nav aria-label="Actions">
+    <button type="button" class="hide-sm" data-hue-toggle aria-pressed="false" title="Step accent colour (Shift-click to lock/unlock)"><span class="hue-dot" aria-hidden="true"></span><span class="hk">[C]</span> Hue</button>
+    <a href="mailto:williamnguyen752@gmail.com"><span class="hk">[E]</span> Email</a>
+    <button type="button" class="hide-sm" data-keys-open><span class="hk">[?]</span> Keys</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <svg class="x tl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x tr" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x bl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x br" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg>
+  <div class="hero-top"><h1 class="display">Six lessons for real-time robot control</h1><a class="hero-badge" href="/work/" aria-label="William Nguyen, Brisbane software engineer">
+    <canvas data-fig="globe" aria-hidden="true"></canvas>
+    <span>ENG</span>
+  </a></div>
+</section>
+
+<div class="body">
+  <aside class="meta" data-meta>
+    <p class="mini">Six lessons for real-time robot control</p>
+    <p class="label">Metadata</p>
+    <dl>
+      <div class="row"><dt>Date:</dt><dd>2026.12.16</dd></div>
+      <div class="row"><dt>Author:</dt><dd><a class="chip" href="/work/">William Nguyen</a></dd></div>
+      <div class="row"><dt>Reading time:</dt><dd>6 min read</dd></div>
+      <div class="row"><dt>Topics:</dt><dd><a class="chip" href="/blog/?topic=robotics">Robotics</a><a class="chip" href="/blog/?topic=rust">Rust</a><a class="chip" href="/blog/?topic=systems">Systems</a><a class="chip" href="/blog/?topic=testing">Testing</a></dd></div>
+      <div class="row stack"><dt>Agents:</dt><dd class="pills"><button class="pill" type="button" data-copy-md="/blog/six-lessons-for-real-time-robot-control/index.md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" stroke="currentColor" stroke-width="1.3"/></svg><span>Copy for LLM</span></button><a class="pill" href="/blog/six-lessons-for-real-time-robot-control/index.md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 2.5h6.5L13 6v7.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.3"/></svg><span>View as Markdown</span></a></dd></div>
+      <div class="row stack"><dt>Share:</dt><dd class="pills"><a class="pill" href="https://www.linkedin.com/sharing/share-offsite/?url=https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">LinkedIn</a><a class="pill" href="mailto:?subject=Six lessons for real-time robot control&amp;body=https://zi3t.github.io/blog/six-lessons-for-real-time-robot-control/">Email</a></dd></div>
+    </dl>
+  </aside>
+  <article class="article">
+    <p class="label">Article</p>
+    <div class="prose">
+<p>When you build a teleoperated control loop for a multi-axis robot
+arm, the hard part is rarely getting the arm to move on the first day.
+The hard part is everything that happens around month six: subtle drift
+near singularities, a mode flag that means four different things at four
+different layers, a queue that delivers a stale setpoint right after a
+stop, or a safety monitor that only logs when something goes wrong.</p>
+<p>Stepping back to design a clean set of reusable Rust libraries for
+future robotics projects, six engineering lessons stood out. Every one
+of them maps directly to a concrete pattern you can enforce from line
+one.</p>
+<h2 id="1-a-1-khz-control-loop-is-not-a-distributed-microservice">1. A 1
+kHz control loop is not a distributed microservice</h2>
+<p>It is tempting to structure an internal robot controller like a web
+pipeline: a socket thread pushes into a broker queue, which feeds a
+frame decoder, which feeds a decoder thread, which feeds a state
+estimator, which feeds the control loop. Each stage runs on its own
+periodic timer with a bounded FIFO queue in between.</p>
+<p>In distributed web services, brokers and FIFO queues buy durability
+and throughput. Inside a single-host 1 kHz robot controller, they buy
+you phase-alignment latency, extra mutex hops, and stale backlogs.</p>
+<p>For continuous sensor measurements and operator setpoints,
+<strong>latest-value semantics beat FIFO queues</strong>:</p>
+<ul>
+<li>Use a conflating mailbox (or lock-free triple buffer) for joint
+state and teleop commands so the control loop always reads the freshest
+sample instead of draining history.</li>
+<li>Keep blocking I/O completely off the hot path: no
+<code>println!</code>, no per-message log flushes, and no
+<code>thread::sleep()</code> pacing on the same thread that drains
+incoming replies.</li>
+<li>Write external state snapshots atomically (write to a sibling temp
+file, then <code>rename</code>) so visualizers never observe
+half-truncated files.</li>
+</ul>
+<h2 id="2-make-illegal-states-and-units-unrepresentable">2. Make illegal
+states and units unrepresentable</h2>
+<p>Control loops grow organically. First there is <code>armed</code>,
+then <code>homing</code>, then <code>pivot_mode</code>, then
+<code>fault_latched</code>, then <code>shutting_down</code>. Before
+long, the tick function is an implicit priority cascade over ten
+orthogonal booleans, and changing one branch silently breaks
+another.</p>
+<p>The same thing happens on the wire and in config files: millimetre
+link lengths sneak into a metre kinematic chain, or an enum byte means
+one thing as a command opcode and another as a mode payload.</p>
+<p>In Rust, push both problems into the type system:</p>
+<div class="code-block" data-lang="rust"><div class="code-head"><span class="code-lang">[ RUST ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#D73A49">pub</span><span style="color:#D73A49"> enum</span><span style="color:#6F42C1"> ControllerMode</span><span style="color:#24292E">&#x3C;</span><span style="color:#D73A49">const</span><span style="color:#005CC5"> N</span><span style="color:#D73A49">:</span><span style="color:#6F42C1"> usize</span><span style="color:#24292E">> {</span></span><span class="line"><span style="color:#6F42C1">    Disarmed</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#6F42C1">    Homing</span><span style="color:#24292E"> { target</span><span style="color:#D73A49">:</span><span style="color:#24292E"> [</span><span style="color:#6F42C1">Radians</span><span style="color:#24292E">; </span><span style="color:#6F42C1">N</span><span style="color:#24292E">] },</span></span><span class="line"><span style="color:#6F42C1">    CartesianTeleop</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#6F42C1">    PivotTeleop</span><span style="color:#24292E"> { pivot_base</span><span style="color:#D73A49">:</span><span style="color:#6F42C1"> Vector3</span><span style="color:#24292E">&#x3C;</span><span style="color:#6F42C1">f64</span><span style="color:#24292E">> },</span></span><span class="line"><span style="color:#6F42C1">    FaultHold</span><span style="color:#24292E"> { fault</span><span style="color:#D73A49">:</span><span style="color:#6F42C1"> FaultKind</span><span style="color:#24292E"> },</span></span><span class="line"><span style="color:#6F42C1">    Shutdown</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#24292E">}</span></span></code></pre></div></div>
+<p>Each state owns only the data that is valid while that state is
+active. You cannot accidentally run pivot kinematics without a captured
+pivot point, and a monotonic fault latch guarantees a lower-severity
+warning can never overwrite a critical fault.</p>
+<h2 id="3-fail-closed-at-the-human-and-network-boundaries">3. Fail
+closed at the human and network boundaries</h2>
+<p>Teleoperation has two unforgiving boundaries: the human controller
+and the network link.</p>
+<p>On the human side, toggle-to-arm inputs and unhandled window focus
+events are traps. If an operator loses window focus while holding a
+stick, regaining focus must never resume motion automatically. A safe
+teleop state machine enforces four rules unconditionally:</p>
+<ol type="1">
+<li><strong>Hold-to-run deadman:</strong> emit motion only while the
+deadman is actively held and the UI has focus.</li>
+<li><strong>Focus-loss &amp; STOP latch:</strong> drop immediately into
+<code>LatchedStop</code>.</li>
+<li><strong>Neutral-axis reset:</strong> refuse to leave
+<code>LatchedStop</code> until every stick/key returns inside deadzone
+and the deadman is released.</li>
+<li><strong>Mode-switch zeroing:</strong> switching reference frames
+(<code>Base</code> ↔︎ <code>EndEffector</code>) zeroes output for that
+tick so a held input is never reinterpreted mid-move.</li>
+</ol>
+<p>On the network side, default to loopback (<code>127.0.0.1</code>),
+never wildcard <code>0.0.0.0</code>, validate explicit
+little-endian/big-endian fields with a CRC and a monotonic sequence
+guard, and separate non-blocking <code>WouldBlock</code>
+(<code>EAGAIN</code>) backpressure from genuine <code>LinkError</code>
+failures. Finally, make ACK trackers closed-loop: a timed-out command
+should surface <code>Retry(key)</code> or <code>TimedOut(key)</code> to
+the state machine, not just increment a counter printed at shutdown.</p>
+<h2 id="4-do-not-cut-corners-in-control-math">4. Do not cut corners in
+control math</h2>
+<p>Four numerical shortcuts show up repeatedly in prototype controllers
+and only bite under real motion:</p>
+<ul>
+<li><strong>Damped null-space leakage.</strong> Near a singularity,
+damped least squares (DLS) replaces
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>J</mi><mo>+</mo></msup><annotation encoding="application/x-tex">J^+</annotation></semantics></math>
+with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><annotation encoding="application/x-tex">J_\lambda^+</annotation></semantics></math>.
+If you then build a null-space projector as
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo>−</mo><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><mi>J</mi></mrow><annotation encoding="application/x-tex">I - J_\lambda^+ J</annotation></semantics></math>
+and feed a secondary task (like joint-limit pushback) into it, damping
+makes
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>I</mi><mo>−</mo><msubsup><mi>J</mi><mi>λ</mi><mo>+</mo></msubsup><mi>J</mi><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">I - J_\lambda^+ J \neq 0</annotation></semantics></math>
+even on a non-redundant 6-DOF arm—leaking uncommanded motion straight
+into the primary task at zero input. Build the range projector from the
+<strong>undamped</strong> active singular vectors
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>V</mi><mi>r</mi></msub><annotation encoding="application/x-tex">V_r</annotation></semantics></math>
+of a direct SVD of
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>J</mi><annotation encoding="application/x-tex">J</annotation></semantics></math>
+(which also avoids squaring the condition number in
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>J</mi><mi>T</mi></msup><mi>J</mi></mrow><annotation encoding="application/x-tex">J^T J</annotation></semantics></math>).</li>
+<li><strong>Fixed nominal <code>dt</code>.</strong> Integrating targets
+with a hardcoded loop period decouples motion speed from wall time
+whenever the OS stalls. Always integrate with clamped actual elapsed
+monotonic <code>dt</code>.</li>
+<li><strong>Rate-dependent Kalman noise.</strong> Adding a constant
+process noise matrix
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Q</mi><annotation encoding="application/x-tex">Q</annotation></semantics></math>
+per packet makes filter tuning change whenever polling cadence changes.
+Scale continuous white-noise acceleration properly with
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">Δ</mi><mi>t</mi><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>2</mn></msup><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>3</mn></msup><mo>,</mo><mi mathvariant="normal">Δ</mi><msup><mi>t</mi><mn>4</mn></msup></mrow><annotation encoding="application/x-tex">\Delta t, \Delta t^2, \Delta t^3, \Delta t^4</annotation></semantics></math>,
+update covariance in <strong>Joseph form</strong> so
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>P</mi><annotation encoding="application/x-tex">P</annotation></semantics></math>
+stays symmetric positive-definite, and propagate forward between slower
+sensor packets.</li>
+<li><strong>Soft geometric constraints.</strong> If a task requires a
+tight pivot or keep-out boundary, treat it as a first-class constraint
+(hard priority Jacobian or explicit velocity filter that blocks inward
+penetration while preserving full-speed escape), never a loosely tuned
+proportional chase.</li>
+</ul>
+<div class="code-block" data-lang="rust"><div class="code-head"><span class="code-lang">[ RUST ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#6A737D">// Joseph form preserves symmetry and positive-definiteness under rounding:</span></span><span class="line"><span style="color:#6A737D">// P = (I - K H) P (I - K H)^T + K R K^T</span></span><span class="line"><span style="color:#D73A49">let</span><span style="color:#24292E"> i_kh </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> Matrix2</span><span style="color:#D73A49">::</span><span style="color:#6F42C1">identity</span><span style="color:#24292E">() </span><span style="color:#D73A49">-</span><span style="color:#24292E"> gain </span><span style="color:#D73A49">*</span><span style="color:#24292E"> obs;</span></span><span class="line"><span style="color:#005CC5">self</span><span style="color:#D73A49">.</span><span style="color:#24292E">p </span><span style="color:#D73A49">=</span><span style="color:#24292E"> i_kh </span><span style="color:#D73A49">*</span><span style="color:#005CC5"> self</span><span style="color:#D73A49">.</span><span style="color:#24292E">p </span><span style="color:#D73A49">*</span><span style="color:#24292E"> i_kh</span><span style="color:#D73A49">.</span><span style="color:#6F42C1">transpose</span><span style="color:#24292E">() </span><span style="color:#D73A49">+</span><span style="color:#24292E"> (gain </span><span style="color:#D73A49">*</span><span style="color:#24292E"> gain</span><span style="color:#D73A49">.</span><span style="color:#6F42C1">transpose</span><span style="color:#24292E">()) </span><span style="color:#D73A49">*</span><span style="color:#24292E"> meas_var;</span></span></code></pre></div></div>
+<h2 id="5-prove-invariants-and-faultsnever-mask-flakes">5. Prove
+invariants and faults—never mask flakes</h2>
+<p>High unit-test line coverage feels reassuring, but hand-picked
+happy-path cases miss boundary regressions—and wrapping flaky CI tests
+in automatic retries hides real timing races.</p>
+<p>A tighter pyramid pairs four layers with zero retry masking:</p>
+<ol type="1">
+<li><strong>Property-based tests (<code>proptest</code>):</strong>
+assert invariants over hundreds of randomized sequences—any single
+flipped bit in a wire frame is rejected, <code>DeadmanFsm</code> never
+outputs motion while unfocused, forward-kinematics rotations stay
+orthonormal, analytic Jacobians match central finite differences, DLS
+never leaks secondary pushback on 6-DOF, and Kalman covariance stays
+positive-definite across irregular <code>dt</code>.</li>
+<li><strong>Deterministic fault injection:</strong> drive the control
+loop against a mock plant that injects stale timestamps, soft-limit
+breaches, overspeed, I/O errors, and multi-second stalls, verifying that
+every fault latches and invokes <code>safe_stop()</code>.</li>
+<li><strong>Closed-loop simulation tests:</strong> run the full codec →
+deadman → control loop → simulated plant pipeline end to end in CI.</li>
+<li><strong>Strict static gates:</strong> <code>rustfmt</code>,
+<code>clippy::pedantic -D warnings</code>, and
+<code>forbid(unsafe_code)</code> on pure logic crates.</li>
+</ol>
+<h2 id="6-know-where-host-software-ends">6. Know where host software
+ends</h2>
+<p>Even a memory-safe, zero-allocation controller running on a
+general-purpose Linux scheduler has a hard ceiling. Software deadmen
+stop running the instant a host freezes or receives
+<code>SIGKILL</code>, and unbraked actuators drop under gravity when
+power is cut.</p>
+<p>Separating pure control logic into <code>#![no_std]</code> crates
+(<code>wire-codec</code>, <code>safe-teleop</code>,
+<code>joseph-kf</code>, <code>kin-ik</code>) from OS real-time
+scheduling and transport (<code>rt-kernel</code>, <code>rt-io</code>)
+keeps the boundary sharp: the same framing and safety types compile on
+Linux with <code>PREEMPT_RT</code> (<code>SCHED_FIFO</code> +
+<code>mlockall</code>) and on an independent microcontroller watchdog
+backed by hardware Safe Torque Off and mechanical brakes.</p>
+<p>The general rule: split monoliths into small, single-purpose
+libraries with zero unnecessary coupling, encode your safety invariants
+in types and property tests, and let the hardware handle the failures
+software cannot survive.</p>
+
+    </div>
+    
+  </article>
+</div>
+
+<section class="section post-section" aria-labelledby="about-author">
+  <p class="label" id="about-author">About the author</p>
+  <div class="author-grid">
+    <div>
+      <h2 class="author-name"><a href="/work/">William Nguyen</a></h2>
+      <p class="author-bio">Software systems engineer in Brisbane. Nearly two years writing C++17/Linux control software, physics-backed simulation and 1,700+ automated tests for a surgical robot, alongside the React Native clinical app and AWS back end around it.</p>
+    </div>
+    <div>
+      <p class="sub-label mono">More writing</p>
+      <ul class="res-list">
+
+        <li><a class="res-row" href="/blog/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">All blog posts</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section post-section" aria-labelledby="additional-resources">
+  <p class="label" id="additional-resources">Additional resources</p>
+  <ul class="res-list">
+      <li><a class="res-row" href="/work/#convergence"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Work history — Convergence Medical surgical robotics</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/press/v2/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Press — 3D book catalogue (v2 Three.js)</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/projects/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Projects</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/assets/William-Nguyen-CV.pdf"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Download public Resume (PDF)</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+  </ul>
+</section>
+
+<section class="section post-section" aria-labelledby="related-articles">
+  <p class="label" id="related-articles">Related articles</p>
+  <div class="duo related-duo">
+  <div class="col">
+    <div class="feature">
+      <div class="fig">
+        <div class="fig-head">
+          <button type="button" class="fig-btn" data-fig-reset aria-label="Reset view" title="Reset view (0)">↺</button>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <span class="fig-title">[ Fig. 1 ]</span>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure" title="Pause / Play (Space)">II</button>
+        </div>
+        <div class="fig-screen">
+          <span class="fig-speed" aria-hidden="true">10×</span>
+          <canvas data-fig="arm" tabindex="0" role="img" aria-label="A chiral blooming geodesic icosahedron opening like an origami iris; hover to open or click to burst. Drag or use the arrow keys to turn it."></canvas>
+        </div>
+      </div>
+      <div class="feature-copy">
+        <h3><a href="/work/#convergence">Control software and a simulator for a surgical robot <span class="ext-arrow" aria-hidden="true">↗</span></a></h3>
+        <p>Nearly two years at Convergence Medical: C++17 on Linux for a networked surgical robot, 1,700+ automated tests before the hardware, and the clinical app and AWS back end beside it.</p>
+        <div class="tags"><span class="chip">C++17</span><span class="chip">Linux</span><span class="chip">Testing</span><span class="chip">React Native</span><span class="chip">AWS</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="feature">
+      <div class="fig">
+        <div class="fig-head">
+          <button type="button" class="fig-btn" data-fig-reset aria-label="Reset view" title="Reset view (0)">↺</button>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <span class="fig-title">[ Fig. 2 ]</span>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure" title="Pause / Play (Space)">II</button>
+        </div>
+        <div class="fig-screen">
+          <span class="fig-speed" aria-hidden="true">10×</span>
+          <canvas data-fig="books" tabindex="0" role="img" aria-label="Nested counter-rotating isometric cube and octahedron optical illusion; hover to explode or click to flip. Drag or use the arrow keys to turn it."></canvas>
+        </div>
+      </div>
+      <div class="feature-copy">
+        <h3><a href="/press/v2/">Press: a 3D book catalogue in the browser <span class="ext-arrow" aria-hidden="true">↗</span></a></h3>
+        <p>A 3D book catalogue inspired by Stripe Press: v1 in C11/raylib compiled to WebAssembly, and v2 rebuilt in Three.js with articulated hardcover opening and page turning.</p>
+        <div class="tags"><span class="chip">Three.js</span><span class="chip">C11</span><span class="chip">WebAssembly</span><span class="chip">TypeScript</span></div>
+      </div>
+    </div>
+  </div>
+  </div>
+</section>
+</main>
+<div class="foot-wrap">
+<div class="foot-cross" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg></div>
+<footer class="foot">
+  <div class="foot-col">
+    <p class="label">Pages</p>
+    <div class="foot-links">
+      <a class="chip" href="/">Home</a>
+      <a class="chip" href="/work/">Work</a>
+      <a class="chip" href="/projects/">Projects</a>
+      <a class="chip" href="/blog/">Blog</a>
+      <a class="chip" href="/press/">Press v1</a>
+      <a class="chip" href="/press/v2/">Press v2</a>
+      <a class="chip" href="/assets/William-Nguyen-CV.pdf">CV (PDF)</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Elsewhere</p>
+    <div class="foot-links">
+      <a class="chip" href="mailto:williamnguyen752@gmail.com">Email</a>
+      <a class="chip" href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+      <a class="chip" href="https://github.com/zi3t">GitHub</a>
+      <a class="chip" href="/blog/feed.xml">RSS</a>
+      <a class="chip" href="/sitemap.xml">Sitemap</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Controls</p>
+    <div class="foot-links">
+      <button type="button" class="chip" data-keys-open>[?] Keyboard shortcuts</button>
+      <button type="button" class="chip" data-hue-toggle>[C] Cycle accent</button>
+    </div>
+  </div>
+  <div class="foot-meta">
+    <span>William Nguyen · Brisbane</span>
+    <span>Static HTML · Canvas 3D</span>
+  </div>
+</footer>
+</div>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through rows</span><kbd>J / K</kbd></div>
+  <div class="row"><span>Open selected row</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Expand / collapse preview</span><kbd>Space</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← / →</kbd></div>
+  <div class="row"><span>Turn a 3D figure</span><kbd>Drag / Arrows</kbd></div>
+  <div class="row"><span>Step accent hue</span><kbd>C</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+<dialog class="img-lightbox" id="img-lightbox" aria-label="Expanded figure">
+  <div class="lightbox-bar">
+    <span class="mono" data-lightbox-caption></span>
+    <button type="button" class="fig-btn" data-lightbox-close aria-label="Close expanded image">✕</button>
+  </div>
+  <img data-lightbox-img alt="">
+</dialog>
+</body>
+</html>
