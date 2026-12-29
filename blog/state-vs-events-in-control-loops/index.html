@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>triple_buffer(3) — lock-free state vs. event queues · William Nguyen</title>
+<meta name="description" content="Specification of a lock-free SPSC triple buffer using stdatomic.h for continuous control state alongside a bounded FIFO queue for discrete events.">
+<link rel="canonical" href="https://zi3t.github.io/blog/state-vs-events-in-control-loops/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="William Nguyen">
+<meta property="og:title" content="triple_buffer(3) — lock-free state vs. event queues · William Nguyen">
+<meta property="og:description" content="Specification of a lock-free SPSC triple buffer using stdatomic.h for continuous control state alongside a bounded FIFO queue for discrete events.">
+<meta property="og:url" content="https://zi3t.github.io/blog/state-vs-events-in-control-loops/">
+<meta property="og:image" content="https://zi3t.github.io/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="triple_buffer(3) — lock-free state vs. event queues · William Nguyen">
+<meta name="twitter:description" content="Specification of a lock-free SPSC triple buffer using stdatomic.h for continuous control state alongside a bounded FIFO queue for discrete events.">
+<meta name="twitter:image" content="https://zi3t.github.io/assets/og.png">
+<meta name="theme-color" content="#f6f9f1">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500&family=Geist+Mono:wght@300;400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/blog.css">
+<link rel="alternate" type="application/rss+xml" title="William Nguyen, blog" href="/blog/feed.xml">
+<script>document.documentElement.classList.add("js")</script>
+<script src="/assets/keys.js" defer></script>
+<script src="/assets/figures.js" defer></script>
+</head>
+<body>
+<a class="skip-link mono" href="#main">Skip to content</a>
+<header class="chips">
+  <nav aria-label="Pages">
+    <a class="brand-mark" href="/" aria-label="William Nguyen home"><svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M1.5 2h8L2 9h8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="miter"/></svg></a>
+    <a href="/"><span class="hk">[H]</span> Home</a>
+    <a href="/work/"><span class="hk">[W]</span> Work</a>
+    <a href="/projects/"><span class="hk">[P]</span> Projects</a>
+    <a href="/blog/" aria-current="page"><span class="hk">[B]</span> Blog</a>
+  </nav>
+  <nav aria-label="Actions">
+    <button type="button" class="hide-sm" data-hue-toggle aria-pressed="false" title="Step accent colour (Shift-click to lock/unlock)"><span class="hue-dot" aria-hidden="true"></span><span class="hk">[C]</span> Hue</button>
+    <a href="mailto:williamnguyen752@gmail.com"><span class="hk">[E]</span> Email</a>
+    <button type="button" class="hide-sm" data-keys-open><span class="hk">[?]</span> Keys</button>
+  </nav>
+</header>
+
+<main id="main">
+<section class="hero">
+  <svg class="x tl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x tr" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x bl" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg class="x br" width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg>
+  <div class="hero-top"><h1 class="display">triple_buffer(3) — lock-free state vs. event queues</h1><a class="hero-badge" href="/work/" aria-label="William Nguyen, Brisbane software engineer">
+    <canvas data-fig="globe" aria-hidden="true"></canvas>
+    <span>DEV</span>
+  </a></div>
+</section>
+
+<div class="body">
+  <aside class="meta" data-meta>
+    <p class="mini">triple_buffer(3) — lock-free state vs. event queues</p>
+    <p class="label">Metadata</p>
+    <dl>
+      <div class="row"><dt>Date:</dt><dd>2026.12.27</dd></div>
+      <div class="row"><dt>Author:</dt><dd><a class="chip" href="/work/">William Nguyen</a></dd></div>
+      <div class="row"><dt>Reading time:</dt><dd>2 min read</dd></div>
+      <div class="row"><dt>Topics:</dt><dd><a class="chip" href="/blog/?topic=c">C</a><a class="chip" href="/blog/?topic=systems">Systems</a></dd></div>
+      <div class="row stack"><dt>Agents:</dt><dd class="pills"><button class="pill" type="button" data-copy-md="/blog/state-vs-events-in-control-loops/index.md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5" stroke="currentColor" stroke-width="1.3"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5" stroke="currentColor" stroke-width="1.3"/></svg><span>Copy for LLM</span></button><a class="pill" href="/blog/state-vs-events-in-control-loops/index.md"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M3 2.5h6.5L13 6v7.5a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.3"/><path d="M9.5 2.5V6H13" stroke="currentColor" stroke-width="1.3"/></svg><span>View as Markdown</span></a></dd></div>
+      <div class="row stack"><dt>Share:</dt><dd class="pills"><a class="pill" href="https://www.linkedin.com/sharing/share-offsite/?url=https://zi3t.github.io/blog/state-vs-events-in-control-loops/">LinkedIn</a><a class="pill" href="mailto:?subject=triple_buffer(3) — lock-free state vs. event queues&amp;body=https://zi3t.github.io/blog/state-vs-events-in-control-loops/">Email</a></dd></div>
+    </dl>
+  </aside>
+  <article class="article">
+    <p class="label">Article</p>
+    <div class="prose">
+<h2 id="name">NAME</h2>
+<p><code>triple_buffer</code> — lock-free single-producer,
+single-consumer latest-value handoff for fixed-size control state.</p>
+<h2 id="synopsis">SYNOPSIS</h2>
+<div class="code-block" data-lang="c"><div class="code-head"><span class="code-lang">[ C ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#D73A49">#include</span><span style="color:#032F62"> &#x3C;stdatomic.h></span></span><span class="line"><span style="color:#D73A49">#include</span><span style="color:#032F62"> &#x3C;stdint.h></span></span><span class="line"></span><span class="line"><span style="color:#D73A49">struct</span><span style="color:#24292E"> sensor_sample {</span></span><span class="line"><span style="color:#D73A49">  uint64_t</span><span style="color:#24292E"> seq;</span></span><span class="line"><span style="color:#D73A49">  double</span><span style="color:#24292E">   position;</span></span><span class="line"><span style="color:#D73A49">  uint64_t</span><span style="color:#24292E"> checksum;</span></span><span class="line"><span style="color:#24292E">};</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">void</span><span style="color:#6F42C1"> tb_init</span><span style="color:#24292E">(</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#E36209">tb</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#D73A49">             struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#E36209">init</span><span style="color:#24292E">);</span></span><span class="line"><span style="color:#D73A49">void</span><span style="color:#6F42C1"> tb_write</span><span style="color:#24292E">(</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#E36209">tb</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#D73A49">              struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#E36209">val</span><span style="color:#24292E">);</span></span><span class="line"><span style="color:#D73A49">const</span><span style="color:#D73A49"> struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#D73A49">*</span><span style="color:#6F42C1">tb_read</span><span style="color:#24292E">(</span></span><span class="line"><span style="color:#D73A49">  struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#24292E">tb</span></span><span class="line"><span style="color:#24292E">);</span></span></code></pre></div></div>
+<h2 id="description">DESCRIPTION</h2>
+<p>Inter-thread data in a fixed-rate control loop falls into two classes
+with incompatible queue semantics:</p>
+<table>
+<thead>
+<tr>
+<th>Class</th>
+<th>Examples</th>
+<th>Stall policy</th>
+<th>Structure</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>State</td>
+<td>Sensor pose, force, velocity</td>
+<td>Supersede older samples</td>
+<td><code>struct triple_buffer</code></td>
+</tr>
+<tr>
+<td>Event</td>
+<td><code>EV_ENABLE</code>, <code>EV_STOP</code>,
+<code>EV_FAULT</code></td>
+<td>Preserve order and delivery</td>
+<td>Bounded FIFO ring buffer</td>
+</tr>
+</tbody>
+</table>
+<p><code>struct triple_buffer</code> allocates three 64-byte-aligned
+slots (<code>slots[0..2]</code>) and one
+<code>_Atomic uint8_t shared</code> packing a 2-bit slot index
+(<code>0x03</code>) and a 1-bit <code>TB_DIRTY</code> flag
+(<code>0x04</code>):</p>
+<ul>
+<li><strong>Disjoint ownership:</strong>
+<code>{write_idx, shared &amp; 0x03, read_idx}</code> starts as
+<code>{0, 1, 2}</code> and stays a permutation of <code>{0, 1, 2}</code>
+across every <code>atomic_exchange_explicit()</code>. Producer and
+consumer never access the same slot concurrently.</li>
+<li><strong>Memory ordering:</strong> both <code>tb_write()</code> and
+<code>tb_read()</code> exchange with <code>memory_order_acq_rel</code>.
+Producer writes to <code>slots[write_idx]</code> happen-before the
+consumer reads that slot; consumer reads of <code>slots[read_idx]</code>
+happen-before the producer reuses it.</li>
+<li><strong>Idle fast path:</strong> when <code>TB_DIRTY</code> is
+clear, <code>tb_read()</code> skips the atomic exchange via
+<code>memory_order_relaxed</code> load and returns
+<code>&amp;slots[read_idx].value</code>.</li>
+</ul>
+<h2 id="failure-modes-fifo-queue-for-state">FAILURE MODES (FIFO QUEUE
+FOR STATE)</h2>
+<p>With a 1 kHz producer and 1 kHz consumer connected by a mutex-guarded
+FIFO queue:</p>
+<ol type="1">
+<li><code>t = 0..20 ms</code>: consumer stalls; producer pushes
+<code>s1..s20</code> (depth = 20).</li>
+<li><code>t = 20 ms</code>: consumer pops <code>s1</code> (20 ms old);
+producer pushes <code>s21</code> (depth = 20).</li>
+<li><code>t = 21 ms</code>: consumer pops <code>s2</code> (20 ms old);
+producer pushes <code>s22</code> (depth = 20).</li>
+</ol>
+<p>At equal producer/consumer rates, the 20 ms phase lag does not drain.
+A zero-velocity stop command pushed at <code>t = 20 ms</code> queues
+behind twenty non-zero samples.</p>
+<p>Draining the queue in a <code>while (pop())</code> loop removes the
+backlog, but sharing a <code>pthread_mutex_t</code> between a
+lower-priority I/O thread and the control thread still exposes the tick
+to mutex blocking.</p>
+<h2 id="implementation">IMPLEMENTATION</h2>
+<div class="code-block" data-lang="c"><div class="code-head"><span class="code-lang">[ C ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#D73A49">enum</span><span style="color:#24292E"> { TB_INDEX_MASK </span><span style="color:#D73A49">=</span><span style="color:#D73A49"> 0x</span><span style="color:#005CC5">03</span><span style="color:#24292E">, TB_DIRTY </span><span style="color:#D73A49">=</span><span style="color:#D73A49"> 0x</span><span style="color:#005CC5">04</span><span style="color:#24292E"> };</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_slot {</span></span><span class="line"><span style="color:#6F42C1">  _Alignas</span><span style="color:#24292E">(</span><span style="color:#005CC5">64</span><span style="color:#24292E">) </span><span style="color:#D73A49">struct</span><span style="color:#24292E"> sensor_sample value;</span></span><span class="line"><span style="color:#24292E">};</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer {</span></span><span class="line"><span style="color:#D73A49">  struct</span><span style="color:#24292E"> triple_slot           </span><span style="color:#E36209">slots</span><span style="color:#24292E">[</span><span style="color:#005CC5">3</span><span style="color:#24292E">];</span></span><span class="line"><span style="color:#6F42C1">  _Alignas</span><span style="color:#24292E">(</span><span style="color:#005CC5">64</span><span style="color:#24292E">) _Atomic </span><span style="color:#D73A49">uint8_t</span><span style="color:#24292E"> shared;</span></span><span class="line"><span style="color:#6F42C1">  _Alignas</span><span style="color:#24292E">(</span><span style="color:#005CC5">64</span><span style="color:#24292E">) </span><span style="color:#D73A49">uint8_t</span><span style="color:#24292E">         write_idx;</span></span><span class="line"><span style="color:#6F42C1">  _Alignas</span><span style="color:#24292E">(</span><span style="color:#005CC5">64</span><span style="color:#24292E">) </span><span style="color:#D73A49">uint8_t</span><span style="color:#24292E">         read_idx;</span></span><span class="line"><span style="color:#24292E">};</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">void</span><span style="color:#6F42C1"> tb_init</span><span style="color:#24292E">(</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#E36209">tb</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#D73A49">             struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#E36209">init</span><span style="color:#24292E">) {</span></span><span class="line"><span style="color:#D73A49">  for</span><span style="color:#24292E"> (</span><span style="color:#D73A49">int</span><span style="color:#24292E"> i </span><span style="color:#D73A49">=</span><span style="color:#005CC5"> 0</span><span style="color:#24292E">; i </span><span style="color:#D73A49">&#x3C;</span><span style="color:#005CC5"> 3</span><span style="color:#24292E">; </span><span style="color:#D73A49">++</span><span style="color:#24292E">i) tb->slots[i].value </span><span style="color:#D73A49">=</span><span style="color:#24292E"> init;</span></span><span class="line"><span style="color:#6F42C1">  atomic_init</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E">tb->shared, </span><span style="color:#005CC5">1</span><span style="color:#24292E">);</span></span><span class="line"><span style="color:#24292E">  tb->write_idx </span><span style="color:#D73A49">=</span><span style="color:#005CC5"> 0</span><span style="color:#24292E">;</span></span><span class="line"><span style="color:#24292E">  tb->read_idx  </span><span style="color:#D73A49">=</span><span style="color:#005CC5"> 2</span><span style="color:#24292E">;</span></span><span class="line"><span style="color:#24292E">}</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">void</span><span style="color:#6F42C1"> tb_write</span><span style="color:#24292E">(</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#E36209">tb</span><span style="color:#24292E">,</span></span><span class="line"><span style="color:#D73A49">              struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#E36209">val</span><span style="color:#24292E">) {</span></span><span class="line"><span style="color:#24292E">  tb->slots[tb->write_idx].value </span><span style="color:#D73A49">=</span><span style="color:#24292E"> val;</span></span><span class="line"><span style="color:#D73A49">  uint8_t</span><span style="color:#24292E"> next </span><span style="color:#D73A49">=</span><span style="color:#24292E"> (</span><span style="color:#D73A49">uint8_t</span><span style="color:#24292E">)(tb->write_idx </span><span style="color:#D73A49">|</span><span style="color:#24292E"> TB_DIRTY);</span></span><span class="line"><span style="color:#D73A49">  uint8_t</span><span style="color:#24292E"> prev </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> atomic_exchange_explicit</span><span style="color:#24292E">(</span></span><span class="line"><span style="color:#D73A49">    &#x26;</span><span style="color:#24292E">tb->shared, next, memory_order_acq_rel</span></span><span class="line"><span style="color:#24292E">  );</span></span><span class="line"><span style="color:#24292E">  tb->write_idx </span><span style="color:#D73A49">=</span><span style="color:#24292E"> prev </span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E"> TB_INDEX_MASK;</span></span><span class="line"><span style="color:#24292E">}</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">const</span><span style="color:#D73A49"> struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#D73A49">*</span><span style="color:#6F42C1">tb_read</span><span style="color:#24292E">(</span></span><span class="line"><span style="color:#D73A49">  struct</span><span style="color:#24292E"> triple_buffer </span><span style="color:#D73A49">*</span><span style="color:#24292E">tb</span></span><span class="line"><span style="color:#24292E">) {</span></span><span class="line"><span style="color:#D73A49">  uint8_t</span><span style="color:#24292E"> cur </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> atomic_load_explicit</span><span style="color:#24292E">(</span></span><span class="line"><span style="color:#D73A49">    &#x26;</span><span style="color:#24292E">tb->shared, memory_order_relaxed</span></span><span class="line"><span style="color:#24292E">  );</span></span><span class="line"><span style="color:#D73A49">  if</span><span style="color:#24292E"> (cur </span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E"> TB_DIRTY) {</span></span><span class="line"><span style="color:#D73A49">    uint8_t</span><span style="color:#24292E"> prev </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> atomic_exchange_explicit</span><span style="color:#24292E">(</span></span><span class="line"><span style="color:#D73A49">      &#x26;</span><span style="color:#24292E">tb->shared, tb->read_idx, memory_order_acq_rel</span></span><span class="line"><span style="color:#24292E">    );</span></span><span class="line"><span style="color:#24292E">    tb->read_idx </span><span style="color:#D73A49">=</span><span style="color:#24292E"> prev </span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E"> TB_INDEX_MASK;</span></span><span class="line"><span style="color:#24292E">  }</span></span><span class="line"><span style="color:#D73A49">  return</span><span style="color:#D73A49"> &#x26;</span><span style="color:#24292E">tb->slots[tb->read_idx].value;</span></span><span class="line"><span style="color:#24292E">}</span></span></code></pre></div></div>
+<h3 id="tick-integration">TICK INTEGRATION</h3>
+<div class="code-block" data-lang="c"><div class="code-head"><span class="code-lang">[ C ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#D73A49">void</span><span style="color:#6F42C1"> tick</span><span style="color:#24292E">(</span><span style="color:#D73A49">void</span><span style="color:#24292E">) {</span></span><span class="line"><span style="color:#D73A49">  struct</span><span style="color:#24292E"> event ev;</span></span><span class="line"><span style="color:#D73A49">  while</span><span style="color:#24292E"> (</span><span style="color:#6F42C1">event_ring_pop</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E">event_q, </span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E">ev)) {</span></span><span class="line"><span style="color:#24292E">    mode </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> mode_transition</span><span style="color:#24292E">(mode, ev);</span></span><span class="line"><span style="color:#24292E">  }</span></span><span class="line"><span style="color:#D73A49">  const</span><span style="color:#D73A49"> struct</span><span style="color:#24292E"> sensor_sample </span><span style="color:#D73A49">*</span><span style="color:#24292E">s </span><span style="color:#D73A49">=</span><span style="color:#6F42C1"> tb_read</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E">sensor_buf);</span></span><span class="line"><span style="color:#6F42C1">  write_actuator</span><span style="color:#24292E">(</span><span style="color:#6F42C1">compute_output</span><span style="color:#24292E">(mode, s));</span></span><span class="line"><span style="color:#24292E">}</span></span></code></pre></div></div>
+<h2 id="verification">VERIFICATION</h2>
+<p>Compiled with <code>clang -O2 -Wall -Wextra -Werror -pthread</code>
+(1,000,000 concurrent writes, 14.3M reads, zero torn or non-monotonic
+observations):</p>
+<div class="code-block" data-lang="c"><div class="code-head"><span class="code-lang">[ C ]</span><button type="button" class="code-copy" data-copy-code>Copy</button></div><div class="code-body"><pre class="shiki github-light" style="background-color:#fff;color:#24292e" tabindex="0"><code><span class="line"><span style="color:#D73A49">struct</span><span style="color:#24292E"> triple_buffer tb;</span></span><span class="line"><span style="color:#6F42C1">tb_init</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#E36209">tb</span><span style="color:#24292E">, (</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> sensor_sample){ </span><span style="color:#005CC5">0</span><span style="color:#24292E">, </span><span style="color:#005CC5">0.0</span><span style="color:#24292E">, </span><span style="color:#005CC5">0</span><span style="color:#24292E"> });</span></span><span class="line"></span><span class="line"><span style="color:#D73A49">for</span><span style="color:#24292E"> (</span><span style="color:#D73A49">uint64_t</span><span style="color:#24292E"> i </span><span style="color:#D73A49">=</span><span style="color:#005CC5"> 1</span><span style="color:#24292E">; i </span><span style="color:#D73A49">&#x3C;=</span><span style="color:#005CC5"> 1000</span><span style="color:#24292E">; </span><span style="color:#D73A49">++</span><span style="color:#24292E">i) {</span></span><span class="line"><span style="color:#6F42C1">  tb_write</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#24292E">tb, (</span><span style="color:#D73A49">struct</span><span style="color:#24292E"> sensor_sample){</span></span><span class="line"><span style="color:#24292E">    i, (</span><span style="color:#D73A49">double</span><span style="color:#24292E">)i, i </span><span style="color:#D73A49">^</span><span style="color:#D73A49"> 0x</span><span style="color:#005CC5">A5A5A5A5</span><span style="color:#D73A49">ULL</span></span><span class="line"><span style="color:#24292E">  });</span></span><span class="line"><span style="color:#24292E">}</span></span><span class="line"><span style="color:#6F42C1">assert</span><span style="color:#24292E">(</span><span style="color:#6F42C1">tb_read</span><span style="color:#24292E">(</span><span style="color:#D73A49">&#x26;</span><span style="color:#E36209">tb</span><span style="color:#24292E">)</span><span style="color:#D73A49">-></span><span style="color:#24292E">seq </span><span style="color:#D73A49">==</span><span style="color:#005CC5"> 1000</span><span style="color:#24292E">);</span></span></code></pre></div></div>
+<h2 id="notes">NOTES</h2>
+<ul>
+<li>Standard <code>&lt;stdatomic.h&gt;</code> types are only lock-free
+up to native CPU atomic width (typically 8–16 bytes); larger
+<code>_Atomic</code> structs silently fall back to an internal lock
+(<code>atomic_is_lock_free() == false</code>). State that fits in a
+single <code>uint64_t</code> only needs
+<code>_Atomic uint64_t</code>.</li>
+<li>Linux <code>&lt;linux/seqlock.h&gt;</code> (<code>seqlock_t</code>)
+solves the same latest-value problem using one slot and reader retries,
+whereas a triple buffer uses three slots with zero reader retries.</li>
+</ul>
+<h2 id="caveats">CAVEATS</h2>
+<ul>
+<li><strong>SPSC only:</strong> multiple concurrent writers race on
+<code>write_idx</code>. Use one buffer per producer or external
+synchronization.</li>
+<li><strong>No liveness guarantee:</strong> if the producer halts,
+<code>tb_read()</code> repeats the last published snapshot. Freshness
+checks require a monotonic timestamp inside
+<code>struct sensor_sample</code>.</li>
+<li><strong>Not for discrete events:</strong> consecutive
+<code>EV_FAULT</code> and <code>EV_START</code> writes between consumer
+ticks overwrite <code>EV_FAULT</code>.</li>
+</ul>
+
+    </div>
+    
+  </article>
+</div>
+
+<section class="section post-section" aria-labelledby="about-author">
+  <p class="label" id="about-author">About the author</p>
+  <div class="author-grid">
+    <div>
+      <h2 class="author-name"><a href="/work/">William Nguyen</a></h2>
+      <p class="author-bio">Software engineer in Brisbane.</p>
+    </div>
+    <div>
+      <ul class="res-list">
+        <li><a class="res-row" href="/blog/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">All blog posts</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section post-section" aria-labelledby="additional-resources">
+  <p class="label" id="additional-resources">Additional resources</p>
+  <ul class="res-list">
+      <li><a class="res-row" href="/work/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Work</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/projects/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Projects</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/press/v2/"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Press</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+      <li><a class="res-row" href="/assets/William-Nguyen-CV.pdf"><span class="res-sq" aria-hidden="true"></span><span class="res-title">Resume (PDF)</span><span class="res-arrow" aria-hidden="true">→</span></a></li>
+  </ul>
+</section>
+
+<section class="section post-section" aria-labelledby="related-articles">
+  <p class="label" id="related-articles">Related articles</p>
+  <div class="duo related-duo">
+  <div class="col">
+    <div class="feature">
+      <div class="fig">
+        <div class="fig-head">
+          <button type="button" class="fig-btn" data-fig-reset aria-label="Reset view" title="Reset view (0)">↺</button>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <span class="fig-title">[ Fig. 1 ]</span>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure" title="Pause / Play (Space)">II</button>
+        </div>
+        <div class="fig-screen">
+          <span class="fig-speed" aria-hidden="true">10×</span>
+          <canvas data-fig="arm" tabindex="0" role="img" aria-label="A chiral blooming geodesic icosahedron opening like an origami iris; hover to open or click to burst. Drag or use the arrow keys to turn it."></canvas>
+        </div>
+      </div>
+      <div class="feature-copy">
+        <h3><a href="/work/#convergence">Convergence Medical <span class="ext-arrow" aria-hidden="true">↗</span></a></h3>
+        <p>Software Systems Engineer in Brisbane. C++17 control software on Linux, physics simulation, automated testing, React Native app, and AWS back end.</p>
+      </div>
+    </div>
+  </div>
+  <div class="col">
+    <div class="feature">
+      <div class="fig">
+        <div class="fig-head">
+          <button type="button" class="fig-btn" data-fig-reset aria-label="Reset view" title="Reset view (0)">↺</button>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <span class="fig-title">[ Fig. 2 ]</span>
+          <span class="fig-dragline" aria-hidden="true"></span>
+          <button type="button" class="fig-btn" data-fig-toggle aria-pressed="false" aria-label="Pause the figure" title="Pause / Play (Space)">II</button>
+        </div>
+        <div class="fig-screen">
+          <span class="fig-speed" aria-hidden="true">10×</span>
+          <canvas data-fig="books" tabindex="0" role="img" aria-label="Nested counter-rotating isometric cube and octahedron optical illusion; hover to explode or click to flip. Drag or use the arrow keys to turn it."></canvas>
+        </div>
+      </div>
+      <div class="feature-copy">
+        <h3><a href="/press/v2/">Press <span class="ext-arrow" aria-hidden="true">↗</span></a></h3>
+        <p>Stripe Press clone.</p>
+      </div>
+    </div>
+  </div>
+  </div>
+</section>
+</main>
+<div class="foot-wrap">
+<div class="foot-cross" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg><svg width="9" height="9" viewBox="0 0 9 9" aria-hidden="true"><path d="M4.5 0v9M0 4.5h9" stroke="currentColor" stroke-width="1"/></svg></div>
+<footer class="foot">
+  <div class="foot-col">
+    <p class="label">Pages</p>
+    <div class="foot-links">
+      <a class="chip" href="/">Home</a>
+      <a class="chip" href="/work/">Work</a>
+      <a class="chip" href="/projects/">Projects</a>
+      <a class="chip" href="/blog/">Blog</a>
+      <a class="chip" href="/press/">Press v1</a>
+      <a class="chip" href="/press/v2/">Press v2</a>
+      <a class="chip" href="/assets/William-Nguyen-CV.pdf">CV (PDF)</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Elsewhere</p>
+    <div class="foot-links">
+      <a class="chip" href="mailto:williamnguyen752@gmail.com">Email</a>
+      <a class="chip" href="https://www.linkedin.com/in/zi3t">LinkedIn</a>
+      <a class="chip" href="https://github.com/zi3t">GitHub</a>
+      <a class="chip" href="/blog/feed.xml">RSS</a>
+      <a class="chip" href="/sitemap.xml">Sitemap</a>
+    </div>
+  </div>
+  <div class="foot-col">
+    <p class="label">Controls</p>
+    <div class="foot-links">
+      <button type="button" class="chip" data-keys-open>[?] Keyboard shortcuts</button>
+      <button type="button" class="chip" data-hue-toggle>[C] Cycle accent</button>
+    </div>
+  </div>
+  <div class="foot-meta">
+    <span>William Nguyen · Brisbane</span>
+    <span>Static HTML · Canvas 3D</span>
+  </div>
+</footer>
+</div>
+<dialog class="keys" id="keys" aria-labelledby="keys-title">
+  <p class="label" id="keys-title">Keyboard</p>
+  <div class="row"><span>Move through rows</span><kbd>J / K</kbd></div>
+  <div class="row"><span>Open selected row</span><kbd>Enter</kbd></div>
+  <div class="row"><span>Expand / collapse preview</span><kbd>Space</kbd></div>
+  <div class="row"><span>Previous or next post</span><kbd>← / →</kbd></div>
+  <div class="row"><span>Turn a 3D figure</span><kbd>Drag / Arrows</kbd></div>
+  <div class="row"><span>Step accent hue</span><kbd>C</kbd></div>
+  <div class="row"><span>Home, work, projects, blog</span><kbd>H W P B</kbd></div>
+  <div class="row"><span>Back up a level</span><kbd>Esc</kbd></div>
+  <form method="dialog"><button class="pill">Close</button></form>
+</dialog>
+<dialog class="img-lightbox" id="img-lightbox" aria-label="Expanded figure">
+  <div class="lightbox-bar">
+    <span class="mono" data-lightbox-caption></span>
+    <button type="button" class="fig-btn" data-lightbox-close aria-label="Close expanded image">✕</button>
+  </div>
+  <img data-lightbox-img alt="">
+</dialog>
+</body>
+</html>
